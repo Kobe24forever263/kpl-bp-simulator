@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KPL 10 全局 BP 实时转播模拟器 · LedgerDraft</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== LOBBY VIEW ==================== -->
+    <div id="lobby-view" class="view active">
+      <header class="lobby-header">
+        <div class="brand-cluster">
+          <div class="kpl-emblem">KPL<span>10</span></div>
+          <div>
+            <h1 data-i18n="lobbyTitle">KPL 全局 BP 实时转播模拟器</h1>
+            <p class="subtitle" data-i18n="lobbySubtitle">KING PRO LEAGUE 2026 · LedgerDraft 时间受限权重 · 真实 4B-6P-6B-4P 与 G7 巅峰对决</p>
+          </div>
+        </div>
+        <div class="header-right-cluster">
+          <div class="zero-leak-pill" id="lobby-leak-pill">
+            <span class="dot-green"></span>
+            <span>时间受限模式 · 权重训练截止 2025-12-31</span>
+          </div>
+          <div class="lang-switch" id="lobby-lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="zh">中</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="historical" id="tab-mode-historical">
+          <span class="tab-badge" data-i18n="tabHistBadge">70 场测试集</span>
+          <span data-i18n="tabHistLabel">历史真实 BO7 复刻</span>
+        </button>
+        <button class="mode-tab" data-mode="custom" id="tab-mode-custom">
+          <span class="tab-badge gold" data-i18n="tabCustomBadge">自由约战</span>
+          <span data-i18n="tabCustomLabel">未发生 / 虚拟比赛 BP 对战</span>
+        </button>
+      </div>
+
+      <!-- HISTORICAL MODE PANEL -->
+      <section id="panel-historical" class="lobby-panel active">
+        <div class="hist-layout">
+          <div class="hist-browser card">
+            <div class="card-header">
+              <h2 data-i18n="histListTitle">2026 严格时间外测试集 BO7 赛程</h2>
+              <label class="spoiler-toggle" title="仅展示对战双方与日期，隐藏真实比分与胜负">
+                <input type="checkbox" id="spoiler-shield-cb" checked />
+                <span data-i18n="spoilerMode">防剧透模式</span>
+              </label>
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="hist-search" data-i18n-placeholder="histSearchPh" placeholder="搜索战队名（如 狼队、AG、TTG、WB）..." />
+              <select id="hist-tourn-filter">
+                <option value="all" data-i18n="all2026Tourn">全部 2026 赛事</option>
+                <option value="20260004" data-tourn="2026年KPL年度总决赛">2026年KPL年度总决赛</option>
+                <option value="20260003" data-tourn="2026年KPL夏季赛">2026年KPL夏季赛</option>
+                <option value="20260002" data-tourn="2026年挑战者杯">2026年挑战者杯</option>
+                <option value="20260001" data-tourn="2026年KPL春季赛">2026年KPL春季赛</option>
+              </select>
+              <label class="chip-check">
+                <input type="checkbox" id="hist-g7-only" />
+                <span data-i18n="onlyG7">仅含 G7 巅峰对决</span>
+              </label>
+            </div>
+            <div id="hist-match-list" class="match-list"></div>
+          </div>
+
+          <div class="hist-config card">
+            <div class="card-header">
+              <h2 data-i18n="histConfigTitle">赛前 BP 执教配置</h2>
+              <span class="badge-zero">TIME-BOUNDED</span>
+            </div>
+            <div id="hist-selected-preview" class="match-preview-box">
+              <div class="empty-hint" data-i18n="selectMatchHint">请从左侧选择一场 2026 BO7 对局</div>
+            </div>
+
+            <div class="config-grid">
+              <div class="form-group">
+                <label data-i18n="startGameLabel">起始小局（自动载入前序局已用英雄池，当前局 BP 完全隐藏）</label>
+                <div id="hist-game-pills" class="pill-group"></div>
+              </div>
+
+              <div class="form-group">
+                <label data-i18n="sideLabel">红蓝方阵营</label>
+                <div class="side-swap-row">
+                  <div class="side-tag blue" id="hist-blue-label">蓝方: --</div>
+                  <button type="button" class="btn-outline btn-sm" id="btn-hist-swap" data-i18n="swapSidesBtn">⇄ 互换红蓝方</button>
+                  <div class="side-tag red" id="hist-red-label">红方: --</div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label data-i18n="controlModeLabel">操控模式</label>
+                <select id="hist-control-mode">
+                  <option value="human_blue" data-i18n="cmHumanBlue">执教蓝方 vs AI 教练（红方）</option>
+                  <option value="human_red" data-i18n="cmHumanRed">执教红方 vs AI 教练（蓝方）</option>
+                  <option value="human_both" data-i18n="cmHumanBoth">双边手动推演（含 AI 参谋）</option>
+                  <option value="ai_vs_ai" data-i18n="cmAiVsAi">AI vs AI 教练实时博弈观战</option>
+                </select>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label data-i18n="blueAgentLabel">蓝方 AI 引擎</label>
+                  <select id="hist-blue-agent"></select>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="redAgentLabel">红方 AI 引擎</label>
+                  <select id="hist-red-agent"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="leak-audit-note" id="hist-leak-audit">
+              因果知识库仅使用严格早于开赛日期的比赛数据，模型权重训练于 2026 年之前，绝不泄露本场 BP。
+            </div>
+
+            <button type="button" class="btn-crimson btn-launch" id="btn-start-historical" data-i18n="btnStartHist">
+              进入 KPL 转播级 BP 舞台
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CUSTOM / HYPOTHETICAL MODE PANEL -->
+      <section id="panel-custom" class="lobby-panel">
+        <div class="custom-layout">
+          <div class="card custom-vs-stage">
+            <div class="card-header">
+              <h2 data-i18n="customTitle">自由约战 · 选择红蓝双方战队</h2>
+              <button type="button" class="btn-outline btn-sm" id="btn-custom-swap" data-i18n="swapCustomBtn">⇄ 交换红蓝方</button>
+            </div>
+
+            <div class="vs-banner">
+              <div class="vs-side blue" id="custom-blue-card">
+                <div class="vs-side-tag" data-i18n="customBlueSub">BLUE SIDE · 先禁用先一抢</div>
+                <div class="vs-team-main" id="custom-blue-display"></div>
+                <div class="vs-roster-strip" id="custom-blue-roster"></div>
+              </div>
+              <div class="vs-center-mark">VS</div>
+              <div class="vs-side red" id="custom-red-card">
+                <div class="vs-side-tag" data-i18n="customRedSub">RED SIDE · 后手反制与康特位</div>
+                <div class="vs-team-main" id="custom-red-display"></div>
+                <div class="vs-roster-strip" id="custom-red-roster"></div>
+              </div>
+            </div>
+
+            <div class="team-picker-columns">
+              <div class="team-picker-col">
+                <div class="picker-title blue" data-i18n="pickBlueTitle">点击选择蓝方战队</div>
+                <div id="custom-blue-grid" class="team-logo-grid"></div>
+              </div>
+              <div class="team-picker-col">
+                <div class="picker-title red" data-i18n="pickRedTitle">点击选择红方战队</div>
+                <div id="custom-red-grid" class="team-logo-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card custom-settings">
+            <div class="card-header">
+              <h2 data-i18n="customSettingsTitle">赛事规则与版本配置</h2>
+            </div>
+
+            <div class="config-grid">
+              <div class="form-group">
+                <label data-i18n="patchLabel">版本环境（动态构建截止日前的严格因果知识库）</label>
+                <select id="custom-patch-select"></select>
+                <div class="field-hint" id="custom-patch-desc"></div>
+              </div>
+
+              <div class="form-group">
+                <label data-i18n="formatLabel">赛制模式</label>
+                <div class="pill-group" id="custom-format-pills">
+                  <button type="button" class="pill active" data-format="bo7" data-i18n="fmtBo7">BO7 全局BP (含G7巅峰)</button>
+                  <button type="button" class="pill" data-format="bo5" data-i18n="fmtBo5">BO5 全局BP</button>
+                  <button type="button" class="pill" data-format="bo1" data-i18n="fmtBo1">单局 10-Ban</button>
+                  <button type="button" class="pill gold" data-format="peak_g7" data-i18n="fmtPeak">直接打 G7 巅峰对决</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label data-i18n="controlModeLabel">操控模式</label>
+                <select id="custom-control-mode">
+                  <option value="human_blue" data-i18n="cmHumanBlue">执教蓝方 vs AI 教练（红方）</option>
+                  <option value="human_red" data-i18n="cmHumanRed">执教红方 vs AI 教练（蓝方）</option>
+                  <option value="human_both" data-i18n="cmHumanBoth">双边手动推演（含 AI 参谋）</option>
+                  <option value="ai_vs_ai" data-i18n="cmAiVsAi">AI vs AI 教练实时博弈观战</option>
+                </select>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label data-i18n="blueAgentLabel">蓝方 AI 引擎</label>
+                  <select id="custom-blue-agent"></select>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="redAgentLabel">红方 AI 引擎</label>
+                  <select id="custom-red-agent"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="agent-explainer" id="custom-agent-desc"></div>
+
+            <button type="button" class="btn-crimson btn-launch" id="btn-start-custom" data-i18n="btnStartCustom">
+              开启虚拟比赛 BP 对战
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== AUTHENTIC KPL 10 BROADCAST BP STAGE ==================== -->
+    <div id="stage-view" class="view">
+      <!-- TOP BROADCAST CONTROL BAR -->
+      <header class="stage-topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn-ghost btn-sm" id="btn-back-lobby" data-i18n="backLobby">← 大厅</button>
+          <span class="live-dot-badge">LIVE BP</span>
+          <span class="match-meta-text" id="stage-meta-title">--</span>
+          <span class="leak-badge-live" id="stage-leak-badge" title="训练与知识库时间边界">时间受限</span>
+        </div>
+        <div class="topbar-right">
+          <select id="stage-timer-mode" class="select-compact" title="BP单步倒计时">
+            <option value="30" data-i18n="timer30">倒计时 30s</option>
+            <option value="45" data-i18n="timer45">倒计时 45s</option>
+            <option value="0" selected data-i18n="timerOff">无倒计时</option>
+          </select>
+          <button type="button" class="btn-ghost btn-sm" id="btn-toggle-sfx" title="开关音效">🔊 音效</button>
+          <button type="button" class="btn-ghost btn-sm" id="btn-toggle-advisor">🧠 参谋: 开</button>
+          <button type="button" class="btn-ghost btn-sm" id="btn-undo" disabled data-i18n="undoBtn">↩ 悔棋</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-ai-step" data-i18n="aiStepBtn">⚡ AI走一步</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-auto-play" data-i18n="autoPlayBtn">▶ 自动演完</button>
+          <button type="button" class="btn-gold btn-sm hidden" id="btn-reveal-real" data-i18n="revealRealBtn">🔍 揭晓真实BP</button>
+          <div class="lang-switch compact" id="stage-lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="zh">中</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+          <div class="broadcast-watermark">KPL <span>LEDGERDRAFT</span></div>
+        </div>
+      </header>
+
+      <!-- UPPER ARENA COACH BOOTH WORKSPACE -->
+      <main class="coach-workspace">
+        <!-- LEFT/MAIN: HONOR OF KINGS IN-GAME HERO SELECTION STAGE -->
+        <section class="hero-stage-card hok-ingame-panel">
+          <div id="regular-pool-studio" class="pool-studio">
+            <div class="hok-draft-header" id="hok-draft-header">
+              <div class="hok-dh-left">
+                <span class="hok-diamond"></span>
+                <span class="hok-dh-phase" id="hok-dh-phase">征召禁用阶段</span>
+                <span class="hok-dh-turn" id="hok-dh-turn">请我方教练选择英雄</span>
+              </div>
+              <div class="timeline-ribbon" id="timeline-ribbon"></div>
+            </div>
+
+            <div class="pool-toolbar hok-toolbar">
+              <div class="role-tabs hok-lane-tabs" id="hero-role-tabs">
+                <button class="role-tab active" data-role="all">全部</button>
+                <button class="role-tab" data-role="对抗路">对抗路</button>
+                <button class="role-tab" data-role="打野">打野</button>
+                <button class="role-tab" data-role="中路">中路</button>
+                <button class="role-tab" data-role="发育路">发育路</button>
+                <button class="role-tab" data-role="游走">游走</button>
+              </div>
+              <div class="pool-filters">
+                <input type="text" id="hero-search-input" class="hok-search" data-i18n-placeholder="heroSearchPh" placeholder="搜索英雄名 / 英文名..." />
+                <button type="button" class="filter-chip" id="chip-only-avail" data-active="false" data-i18n="onlyAvail">仅可选</button>
+                <button type="button" class="filter-chip gold" id="chip-opp-used" data-active="false" data-i18n="oppUsed">敌用我可用</button>
+                <button type="button" class="filter-chip" id="chip-meta-top" data-active="false">T0/T1</button>
+              </div>
+            </div>
+
+            <div class="hero-grid hok-hero-grid" id="hero-grid"></div>
+
+            <div class="confirm-dock hok-confirm-dock" id="confirm-dock">
+              <div class="preview-info" id="preview-hero-info">
+                <span class="preview-placeholder">点击上方圆形英雄头像在下方转播槽实时预览，双击或点击「确定」锁定</span>
+              </div>
+              <div class="confirm-actions">
+                <button type="button" class="btn-hok-ghost btn-sm hidden" id="btn-empty-ban" data-i18n="emptyBan">空 Ban</button>
+                <button type="button" class="btn-lock hok-confirm-btn" id="btn-lock-action" disabled data-i18n="confirmLock">确 定</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- GAME 7 PEAK BLIND PICK STUDIO -->
+          <div id="peak-g7-studio" class="peak-studio hidden">
+            <div class="peak-banner">
+              <div class="peak-crown" data-i18n="peakCrown">★ GAME 7 · 巅峰对决 ★</div>
+              <p data-i18n="peakDesc">全局 BP 英雄池全部重置！允许镜像英雄，双方教练盲选 5 路最强阵容并同时亮牌</p>
+            </div>
+            <div class="peak-workspace">
+              <div class="peak-slots-panel" id="peak-slots-panel"></div>
+              <div class="peak-hero-picker">
+                <div class="peak-picker-bar">
+                  <input type="text" id="peak-search" data-i18n-placeholder="peakSearchPh" placeholder="搜索巅峰英雄..." />
+                  <button type="button" class="btn-outline btn-sm" id="btn-peak-ai-fill" data-i18n="peakAiFill">AI 推荐巅峰阵容</button>
+                </div>
+                <div class="hero-grid compact" id="peak-hero-grid"></div>
+              </div>
+            </div>
+            <div class="peak-footer">
+              <button type="button" class="btn-gold btn-launch" id="btn-peak-submit" data-i18n="peakSubmit">双边同时亮牌 · 锁定巅峰阵容</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT: BROADCAST TACTICAL INTELLIGENCE SIDE PANEL -->
+        <aside class="tactical-side-card">
+          <!-- LIVE DECONFOUNDED WIN-RATE METER -->
+          <div class="winrate-card">
+            <div class="wr-labels">
+              <span class="wr-blue-text"><span data-i18n="winRateBlue">蓝方</span> <strong id="wr-blue-pct">50.0%</strong></span>
+              <span class="wr-sub-text" id="wr-detail-text">Model A · Oracle B</span>
+              <span class="wr-red-text"><strong id="wr-red-pct">50.0%</strong> <span data-i18n="winRateRed">红方</span></span>
+            </div>
+            <div class="wr-bar">
+              <div class="wr-fill-blue" id="wr-fill-blue" style="width: 50%"></div>
+              <div class="wr-mid-tick"></div>
+            </div>
+          </div>
+
+          <div class="intel-tabs">
+            <button class="intel-tab active" data-intel="advisor" data-i18n="tabAdvisor">AI 参谋</button>
+            <button class="intel-tab" data-intel="ledger" data-i18n="tabLedger">战术账本</button>
+            <button class="intel-tab" data-intel="rosters" data-i18n="tabRosters">已用池 &amp; 选手</button>
+          </div>
+
+          <div class="intel-body">
+            <!-- TAB 1: AI ADVISOR -->
+            <div id="intel-advisor" class="intel-pane active">
+              <div class="advisor-toolbar">
+                <span class="pane-subtitle" id="advisor-live-title">实时时间受限权重推荐</span>
+                <select id="stage-advisor-select" class="select-compact"></select>
+              </div>
+              <div id="advisor-hidden-notice" class="advisor-hidden hidden" data-i18n="advisorHiddenMsg">
+                AI 教练参谋已隐藏（纯净挑战模式）。点击顶部「🧠 参谋」随时开启。
+              </div>
+              <div id="advisor-content" class="advisor-stack">
+                <div id="advisor-rec-list" class="rec-list"></div>
+                <div class="advisor-qwen-col hidden" id="advisor-qwen-col">
+                  <div class="pane-subtitle gold" style="margin-top:8px" data-i18n="qwenRefTitle">归档参考 · Qwen3.8 LoRA + Ensemble</div>
+                  <div id="advisor-qwen-list" class="rec-list compact"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: LEDGER -->
+            <div id="intel-ledger" class="intel-pane">
+              <div class="pane-subtitle" data-i18n="ledgerMacroTitle">宏观系列赛预算 &amp; 衰减启发式 γ</div>
+              <div id="ledger-macro-box" class="macro-pair"></div>
+              <div class="pane-subtitle" style="margin-top:10px" data-i18n="ledgerHealthTitle">五路英雄池健康度 H_r（蓝 vs 红）</div>
+              <div id="ledger-health-bars" class="health-bars"></div>
+              <div class="pane-subtitle" style="margin-top:10px" data-i18n="ledgerArchTitle">敌用我可用 &amp; 体系</div>
+              <div id="ledger-archetypes-box" class="archetype-box"></div>
+            </div>
+
+            <!-- TAB 3: GLOBAL BP USED POOLS & ROSTERS -->
+            <div id="intel-rosters" class="intel-pane">
+              <div class="used-split">
+                <div class="used-block">
+                  <div class="used-title blue"><span data-i18n="blueUsedTitle">蓝方前局已用 · 禁选</span> (<span id="blue-used-count">0</span>)</div>
+                  <div class="used-chips" id="blue-used-chips"></div>
+                </div>
+                <div class="used-block">
+                  <div class="used-title red"><span data-i18n="redUsedTitle">红方前局已用 · 禁选</span> (<span id="red-used-count">0</span>)</div>
+                  <div class="used-chips" id="red-used-chips"></div>
+                </div>
+              </div>
+              <div class="roster-stack">
+                <div class="roster-col" id="roster-blue-panel"></div>
+                <div class="roster-col" id="roster-red-panel"></div>
+                <div class="roster-col" id="series-log-panel"></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- ==================== OFFICIAL KPL 10 BROADCAST LOWER-THIRD DECK ==================== -->
+      <section class="kpl-broadcast-deck" id="kpl-broadcast-deck">
+        <!-- ROW 1: KPL CRIMSON METALLIC SCOREBOARD + 10-BAN STRIP -->
+        <div class="kpl-score-bar" id="broadcast-header">
+          <div class="ban-strip blue" id="blue-bans-strip"></div>
+
+          <div class="kpl-team-block blue">
+            <div class="sb-logo" id="sb-blue-logo"></div>
+            <div class="kpl-team-name" id="sb-blue-name">--</div>
+            <span class="side-dot blue" id="sb-blue-side-dot" data-i18n="blueShort">蓝</span>
+          </div>
+
+          <div class="kpl-score-center">
+            <span class="kpl-score-num" id="sb-blue-score">0</span>
+            <span class="kpl-score-colon">:</span>
+            <span class="kpl-score-num" id="sb-red-score">0</span>
+          </div>
+
+          <div class="kpl-team-block red">
+            <span class="side-dot red" id="sb-red-side-dot" data-i18n="redShort">红</span>
+            <div class="kpl-team-name" id="sb-red-name">--</div>
+            <div class="sb-logo" id="sb-red-logo"></div>
+          </div>
+
+          <div class="ban-strip red" id="red-bans-strip"></div>
+
+          <!-- Signature KPL Active-Turn Progress Light Bar -->
+          <div class="kpl-turn-progress" id="kpl-turn-progress"></div>
+        </div>
+
+        <!-- ROW 2: 5 BLUE SPLASH CARDS | CENTER KPL10 / COUNTDOWN | 5 RED SPLASH CARDS -->
+        <div class="kpl-cards-stage">
+          <div class="kpl-team-cards blue" id="blue-pick-slots"></div>
+
+          <div class="kpl-center-clock" id="kpl-center-clock">
+            <div class="clock-game-label" id="sb-game-tag">GAME 1 · BO7</div>
+            <div class="clock-big-num" id="turn-timer">01</div>
+            <div class="clock-phase-en" id="clock-phase-en">BANNING</div>
+            <div class="clock-turn-cn" id="clock-turn-cn">蓝方禁用中</div>
+          </div>
+
+          <div class="kpl-team-cards red" id="red-pick-slots"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== GAME SETTLEMENT MODAL ==================== -->
+    <div id="settlement-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="settle-title">第 1 局 BP 完成 · 阵容评估与赛果结算</h2>
+          <button type="button" class="btn-ghost btn-sm" id="btn-close-settle">✕</button>
+        </div>
+        <div id="settle-body" class="modal-body"></div>
+        <div class="modal-footer" id="settle-footer"></div>
+      </div>
+    </div>
+
+    <!-- ==================== REAL MATCH REVEAL MODAL ==================== -->
+    <div id="reveal-modal" class="modal-overlay hidden">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2 id="reveal-title">真实比赛 BP 复盘对照</h2>
+          <button type="button" class="btn-ghost btn-sm" id="btn-close-reveal">✕</button>
+        </div>
+        <div id="reveal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="./i18n.js"></script>
+  <script src="./bp_engine_browser.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
